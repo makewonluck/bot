@@ -18,8 +18,8 @@ from config import PLANS, SBP_PHONE, SBP_BANK, SBP_NAME
 router = Router()
 
 WELCOME_TEXT = (
-    "👋 Добро пожаловать в <b>Happ</b>!\n\n"
-    "📡 Сервис обеспечивает стабильный и быстрый доступ "
+    "👋 Добро пожаловать!\n\n"
+    "📡 <b>Умный роутинг трафика</b> — стабильный и быстрый доступ "
     "к контенту по всему миру.\n\n"
     "✅ Что входит в подписку:\n"
     "  • Неограниченный трафик\n"
@@ -33,7 +33,7 @@ def main_keyboard():
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="🚀 Оформить подписку", callback_data="plans")],
         [InlineKeyboardButton(text="👤 Мой аккаунт",       callback_data="account")],
-        [InlineKeyboardButton(text="📖 Инструкция",        callback_data="instructions")],
+        [InlineKeyboardButton(text="📖 Как подключиться",   callback_data="instructions")],
     ])
 
 
@@ -135,8 +135,7 @@ async def sbp_confirm(cb: CallbackQuery):
         f"✅ <b>Подписка активирована!</b>\n\n"
         f"🔑 <b>Твой код доступа:</b>\n"
         f"<code>{access_key}</code>\n\n"
-        f"Скопируй код и введи его в приложении Happ.\n"
-        f"Инструкция: /happ",
+        f"Инструкция по подключению: /help",
         parse_mode="HTML"
     )
     await cb.answer("Код отправлен!")
@@ -162,7 +161,7 @@ async def show_account(cb: CallbackQuery):
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="🔄 Продлить",            callback_data="plans")],
         [InlineKeyboardButton(text="🔑 Показать код доступа", callback_data="show_key")],
-        [InlineKeyboardButton(text="📖 Инструкция",          callback_data="instructions")],
+        [InlineKeyboardButton(text="📖 Как подключиться",     callback_data="instructions")],
     ])
     await cb.message.edit_text(
         f"👤 <b>Твоя подписка</b>\n\n"
@@ -182,8 +181,7 @@ async def show_key(cb: CallbackQuery):
         await cb.message.answer(
             f"🔑 <b>Твой код доступа:</b>\n\n"
             f"<code>{sub['access_key']}</code>\n\n"
-            f"Введи его в приложении Happ.\n"
-            f"Инструкция: /happ",
+            f"Инструкция по подключению: /help",
             parse_mode="HTML"
         )
     await cb.answer()
@@ -191,14 +189,10 @@ async def show_key(cb: CallbackQuery):
 
 # ── Инструкция Happ ───────────────────────────────────────
 HAPP_INSTRUCTIONS = (
-    "📱 <b>Как активировать подписку в Happ</b>\n\n"
-    "<b>Шаг 1.</b> Скачай приложение <b>Happ</b>\n"
-    "  • iOS: App Store → поиск «Happ»\n"
-    "  • Android: Google Play → поиск «Happ»\n\n"
-    "<b>Шаг 2.</b> Открой приложение и перейди в раздел <b>«Активация»</b>\n\n"
-    "<b>Шаг 3.</b> Нажми <b>«Ввести код доступа»</b>\n\n"
-    "<b>Шаг 4.</b> Вставь полученный код в формате <code>XXXX-XXXX-XXXX-XXXX</code>\n\n"
-    "<b>Шаг 5.</b> Нажми <b>«Подтвердить»</b> — готово! 🎉\n\n"
+    "📱 <b>Как подключиться</b>\n\n"
+    "<b>Шаг 1.</b> Оформи подписку и получи код доступа\n\n"
+    "<b>Шаг 2.</b> Введи код в своём приложении для подключения\n\n"
+    "<b>Шаг 3.</b> Активируй <b>умный роутинг трафика</b> — готово! 🎉\n\n"
     "❓ Проблемы? Пиши в поддержку: @your_support"
 )
 
@@ -211,10 +205,6 @@ async def show_instructions(cb: CallbackQuery):
     await cb.message.edit_text(HAPP_INSTRUCTIONS, reply_markup=kb, parse_mode="HTML")
     await cb.answer()
 
-
-@router.message(Command("happ"))
-async def cmd_happ(msg: Message):
-    await msg.answer(HAPP_INSTRUCTIONS, parse_mode="HTML")
 
 
 @router.callback_query(F.data == "back_start")
@@ -230,8 +220,7 @@ async def back_start(cb: CallbackQuery):
 async def cmd_help(msg: Message):
     await msg.answer(
         "ℹ️ <b>Помощь</b>\n\n"
-        "/start — главное меню\n"
-        "/happ — инструкция по активации подписки\n\n"
+        "/start — главное меню\n\n"
         "Вопросы? Пиши @your_support_username",
         parse_mode="HTML"
     )

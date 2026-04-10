@@ -4,8 +4,8 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-BOT_TOKEN = os.getenv("BOT_TOKEN", "YOUR_BOT_TOKEN")
-CRYPTOBOT_TOKEN = os.getenv("CRYPTOBOT_TOKEN", "YOUR_CRYPTOBOT_TOKEN")
+BOT_TOKEN = os.getenv("BOT_API") or os.getenv("BOT_TOKEN", "YOUR_BOT_TOKEN")
+CRYPTOBOT_TOKEN = os.getenv("BOT_API_CRYPTOBOT") or os.getenv("CRYPTOBOT_TOKEN", "YOUR_CRYPTOBOT_TOKEN")
 
 # Адрес твоего сервера с 3x-ui (или другой панелью)
 VPN_API_URL = os.getenv("VPN_API_URL", "http://YOUR_SERVER_IP:2053")
@@ -24,6 +24,8 @@ PLANS = {
 
 WEBHOOK_URL = os.getenv("WEBHOOK_URL", "https://YOUR_DOMAIN/webhook")
 CRYPTOBOT_WEBHOOK_PATH = "/cryptobot"
+
+BOT_PORT = int(os.getenv("BOT_PORT", "9090"))
 
 # MySQL
 MYSQL_HOST = os.getenv("MYSQL_HOST", "localhost")

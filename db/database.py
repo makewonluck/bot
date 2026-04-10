@@ -1,62 +1,50 @@
-# db/database.py — MySQL, вся работа с данными
-import pymysql
-import pymysql.cursors
+# db/database.py — SQLite (no server needed)
+import sqlite3
+import os
 from datetime import datetime, timedelta
-from config import MYSQL_HOST, MYSQL_PORT, MYSQL_USER, MYSQL_PASSWORD, MYSQL_DB
+
+DB_PATH = os.path.join(os.path.dirname(__file__), "vpnbot.db")
 
 
 def get_conn():
-    return pymysql.connect(
-        host=MYSQL_HOST,
-        port=MYSQL_PORT,
-        user=MYSQL_USER,
-        password=MYSQL_PASSWORD,
-        database=MYSQL_DB,
-        charset="utf8mb4",
-        cursorclass=pymysql.cursors.DictCursor,
-        autocommit=True,
-    )
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
 
 
 def init_db():
     conn = get_conn()
     try:
-        with conn.cursor() as cur:
-            cur.execute("""
+        with conn:
+            conn.executescript("""
                 CREATE TABLE IF NOT EXISTS users (
-                    user_id     BIGINT PRIMARY KEY,
-                    username    VARCHAR(255),
-                    first_name  VARCHAR(255),
-                    created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
-                    updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-            """)
-            cur.execute("""
+                    user_id     INTEGER PRIMARY KEY,
+                    username    TEXT,
+                    first_name  TEXT,
+                    created_at  TEXT DEFAULT (datetime('now')),
+                    updated_at  TEXT DEFAULT (datetime('now'))
+                );
                 CREATE TABLE IF NOT EXISTS subscriptions (
-                    id          INT AUTO_INCREMENT PRIMARY KEY,
-                    user_id     BIGINT NOT NULL,
-                    plan_key    VARCHAR(10) NOT NULL,
-                    vpn_uuid    VARCHAR(255),
+                    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id     INTEGER NOT NULL,
+                    plan_key    TEXT NOT NULL,
+                    vpn_uuid    TEXT,
                     vpn_key     TEXT,
-                    starts_at   DATETIME NOT NULL,
-                    expires_at  DATETIME NOT NULL,
-                    active      TINYINT(1) DEFAULT 1,
-                    INDEX idx_user_active (user_id, active)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-            """)
-            cur.execute("""
+                    starts_at   TEXT NOT NULL,
+                    expires_at  TEXT NOT NULL,
+                    active      INTEGER DEFAULT 1
+                );
                 CREATE TABLE IF NOT EXISTS invoices (
-                    id              INT AUTO_INCREMENT PRIMARY KEY,
-                    user_id         BIGINT NOT NULL,
-                    plan_key        VARCHAR(10) NOT NULL,
-                    cryptobot_id    VARCHAR(100) UNIQUE,
-                    payment_method  VARCHAR(20) DEFAULT 'cryptobot',
-                    amount_ton      DECIMAL(10,4),
-                    amount_rub      DECIMAL(10,2),
-                    status          ENUM('pending','paid','expired') DEFAULT 'pending',
-                    created_at      DATETIME DEFAULT CURRENT_TIMESTAMP,
-                    INDEX idx_user (user_id)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+                    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id         INTEGER NOT NULL,
+                    plan_key        TEXT NOT NULL,
+                    cryptobot_id    TEXT UNIQUE,
+                    payment_method  TEXT DEFAULT 'cryptobot',
+                    amount_ton      REAL,
+                    amount_rub      REAL,
+                    status          TEXT DEFAULT 'pending',
+                    created_at      TEXT DEFAULT (datetime('now'))
+                );
             """)
     finally:
         conn.close()
@@ -65,13 +53,14 @@ def init_db():
 def upsert_user(user_id: int, username: str, first_name: str = ""):
     conn = get_conn()
     try:
-        with conn.cursor() as cur:
-            cur.execute("""
+        with conn:
+            conn.execute("""
                 INSERT INTO users (user_id, username, first_name)
-                VALUES (%s, %s, %s)
-                ON DUPLICATE KEY UPDATE
-                    username   = VALUES(username),
-                    first_name = VALUES(first_name)
+                VALUES (?, ?, ?)
+                ON CONFLICT(user_id) DO UPDATE SET
+                    username   = excluded.username,
+                    first_name = excluded.first_name,
+                    updated_at = datetime('now')
             """, (user_id, username, first_name))
     finally:
         conn.close()
@@ -82,11 +71,11 @@ def create_invoice(user_id: int, plan_key: str, cryptobot_id: str,
                    payment_method: str = "cryptobot"):
     conn = get_conn()
     try:
-        with conn.cursor() as cur:
-            cur.execute("""
+        with conn:
+            conn.execute("""
                 INSERT INTO invoices
                     (user_id, plan_key, cryptobot_id, payment_method, amount_ton, amount_rub)
-                VALUES (%s, %s, %s, %s, %s, %s)
+                VALUES (?, ?, ?, ?, ?, ?)
             """, (user_id, plan_key, cryptobot_id, payment_method, amount_ton, amount_rub))
     finally:
         conn.close()
@@ -95,9 +84,10 @@ def create_invoice(user_id: int, plan_key: str, cryptobot_id: str,
 def get_invoice(cryptobot_id: str):
     conn = get_conn()
     try:
-        with conn.cursor() as cur:
-            cur.execute("SELECT * FROM invoices WHERE cryptobot_id=%s", (cryptobot_id,))
-            return cur.fetchone()
+        row = conn.execute(
+            "SELECT * FROM invoices WHERE cryptobot_id=?", (cryptobot_id,)
+        ).fetchone()
+        return dict(row) if row else None
     finally:
         conn.close()
 
@@ -105,9 +95,9 @@ def get_invoice(cryptobot_id: str):
 def mark_invoice_paid(cryptobot_id: str):
     conn = get_conn()
     try:
-        with conn.cursor() as cur:
-            cur.execute(
-                "UPDATE invoices SET status='paid' WHERE cryptobot_id=%s",
+        with conn:
+            conn.execute(
+                "UPDATE invoices SET status='paid' WHERE cryptobot_id=?",
                 (cryptobot_id,)
             )
     finally:
@@ -120,15 +110,15 @@ def create_subscription(user_id: int, plan_key: str, days: int,
     expires = starts + timedelta(days=days)
     conn = get_conn()
     try:
-        with conn.cursor() as cur:
-            cur.execute(
-                "UPDATE subscriptions SET active=0 WHERE user_id=%s AND active=1",
+        with conn:
+            conn.execute(
+                "UPDATE subscriptions SET active=0 WHERE user_id=? AND active=1",
                 (user_id,)
             )
-            cur.execute("""
+            conn.execute("""
                 INSERT INTO subscriptions
                     (user_id, plan_key, vpn_uuid, vpn_key, starts_at, expires_at)
-                VALUES (%s, %s, %s, %s, %s, %s)
+                VALUES (?, ?, ?, ?, ?, ?)
             """, (user_id, plan_key, vpn_uuid, vpn_key,
                   starts.strftime("%Y-%m-%d %H:%M:%S"),
                   expires.strftime("%Y-%m-%d %H:%M:%S")))
@@ -139,12 +129,11 @@ def create_subscription(user_id: int, plan_key: str, days: int,
 def get_active_subscription(user_id: int):
     conn = get_conn()
     try:
-        with conn.cursor() as cur:
-            cur.execute("""
-                SELECT * FROM subscriptions
-                WHERE user_id=%s AND active=1 AND expires_at > NOW()
-                ORDER BY id DESC LIMIT 1
-            """, (user_id,))
-            return cur.fetchone()
+        row = conn.execute("""
+            SELECT * FROM subscriptions
+            WHERE user_id=? AND active=1 AND expires_at > datetime('now')
+            ORDER BY id DESC LIMIT 1
+        """, (user_id,)).fetchone()
+        return dict(row) if row else None
     finally:
         conn.close()
